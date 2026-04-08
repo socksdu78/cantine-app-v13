@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#E30613">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Menu Cantine">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Menu Cantine</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --red:#E30613; --red-dark:#A8000D; --red-light:#ff4444;
+    --bg:#faf0f0; --white:#fff; --text:#1a1a1a; --muted:#888;
+    --border:#eee; --radius:16px;
+  }
+  body { font-family:-apple-system,'Segoe UI',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+  /* NAV */
+  .nav { background:linear-gradient(135deg,var(--red-dark),var(--red),var(--red-light)); position:sticky; top:0; z-index:100; box-shadow:0 2px 12px rgba(227,6,19,.3); }
+  .nav-header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px 8px; }
+  .nav-logo { width:44px; height:44px; border-radius:10px; object-fit:cover; }
+  .nav-title { flex:1; margin-left:12px; }
+  .nav-title h1 { color:#fff; font-size:17px; font-weight:700; }
+  .nav-title p { color:rgba(255,255,255,.75); font-size:12px; }
+  .nav-actions { display:flex; gap:8px; }
+  .nav-btn { background:rgba(255,255,255,.2); border:none; border-radius:10px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:20px; color:#fff; }
+  .nav-btn:active { background:rgba(255,255,255,.35); }
+  .nav-tabs { display:flex; padding:0 12px; gap:4px; }
+  .tab { flex:1; text-align:center; padding:10px 4px; color:rgba(255,255,255,.65); font-size:13px; font-weight:600; cursor:pointer; border-bottom:3px solid transparent; transition:all .2s; }
+  .tab.active { color:#fff; border-bottom-color:#fff; }
+
+  /* PAGES */
+  .page { display:none; padding:16px; animation:fadeUp .25s ease; }
+  .page.active { display:block; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* WEEK BADGE */
+  .week-badge { background:var(--white); border-radius:12px; padding:12px 16px; margin-bottom:16px; display:flex; align-items:center; gap:10px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  .week-badge .dot { width:10px; height:10px; border-radius:50%; background:var(--red); flex-shrink:0; }
+  .week-badge span { font-size:14px; font-weight:600; }
+  .week-badge small { font-size:12px; color:var(--muted); margin-left:auto; }
+
+  /* DAY CARDS */
+  .day-card { background:var(--white); border-radius:var(--radius); margin-bottom:12px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.06); transition:transform .15s; }
+  .day-card:active { transform:scale(.98); }
+  .day-card.today { box-shadow:0 4px 20px rgba(227,6,19,.2); border:2px solid var(--red); }
+  .day-card.ferie { opacity:.5; }
+  .day-header { padding:14px 16px; display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .day-header.today-bg { background:var(--red); }
+  .day-header:not(.today-bg) { background:rgba(227,6,19,.07); }
+  .today-pill { background:rgba(255,255,255,.25); color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:20px; }
+  .ferie-pill { background:rgba(0,0,0,.1); color:#555; font-size:11px; font-weight:700; padding:3px 8px; border-radius:20px; }
+  .day-name { font-size:16px; font-weight:700; flex:1; }
+  .day-header.today-bg .day-name { color:#fff; }
+  .day-header:not(.today-bg) .day-name { color:var(--red); }
+  .day-date { font-size:12px; }
+  .day-header.today-bg .day-date { color:rgba(255,255,255,.75); }
+  .day-header:not(.today-bg) .day-date { color:var(--muted); }
+  .day-chevron { font-size:18px; }
+  .day-header.today-bg .day-chevron { color:rgba(255,255,255,.75); }
+  .day-header:not(.today-bg) .day-chevron { color:var(--muted); }
+  .day-preview { padding:12px 16px; border-top:1px solid var(--border); }
+  .preview-row { display:flex; align-items:flex-start; gap:6px; margin-bottom:5px; font-size:13px; }
+  .preview-row:last-child { margin-bottom:0; }
+  .preview-label { color:var(--muted); font-weight:600; min-width:60px; }
+  .preview-val { color:var(--text); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  /* MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:200; display:none; align-items:flex-end; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--bg); border-radius:24px 24px 0 0; width:100%; max-height:90vh; overflow-y:auto; animation:slideUp .3s ease; }
+  @keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+  .modal-handle { width:36px; height:4px; background:var(--border); border-radius:2px; margin:12px auto 0; }
+  .modal-header { background:linear-gradient(135deg,var(--red),var(--red-light)); padding:20px 20px 24px; }
+  .modal-header h2 { color:#fff; font-size:26px; font-weight:800; }
+  .modal-header p { color:rgba(255,255,255,.75); font-size:14px; margin-top:2px; }
+  .modal-body { padding:16px; }
+  .cat-card { background:var(--white); border-radius:14px; margin-bottom:12px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.05); }
+  .cat-header { padding:12px 16px; display:flex; align-items:center; gap:10px; }
+  .cat-emoji { font-size:20px; }
+  .cat-label { font-size:15px; font-weight:700; }
+  .cat-body { padding:12px 16px 14px; }
+  .cat-body p { font-size:15px; line-height:1.5; }
+  .cat-item { display:flex; align-items:flex-start; gap:8px; margin-bottom:4px; }
+  .cat-bullet { width:6px; height:6px; border-radius:50%; margin-top:7px; flex-shrink:0; }
+  .modal-close { margin:0 16px 24px; display:block; background:var(--red); color:#fff; border:none; border-radius:14px; padding:15px; width:calc(100% - 32px); font-size:16px; font-weight:700; cursor:pointer; }
+
+  /* EMPTY */
+  .empty { text-align:center; padding:60px 24px; }
+  .empty-icon { font-size:64px; margin-bottom:20px; }
+  .empty h2 { font-size:20px; font-weight:700; margin-bottom:8px; }
+  .empty p { color:var(--muted); font-size:14px; line-height:1.5; margin-bottom:28px; }
+
+  /* BUTTONS */
+  .btn { display:flex; align-items:center; justify-content:center; gap:8px; background:var(--red); color:#fff; border:none; border-radius:14px; padding:15px 24px; font-size:16px; font-weight:700; cursor:pointer; width:100%; }
+  .btn:active { background:var(--red-dark); }
+  .btn-outline { background:transparent; border:2px solid var(--red); color:var(--red); margin-top:10px; }
+
+  /* IMPORT */
+  .import-zone { background:var(--white); border:2px dashed var(--border); border-radius:var(--radius); padding:40px 24px; text-align:center; margin-bottom:16px; cursor:pointer; transition:all .2s; }
+  .import-zone:hover,.import-zone.drag-over { border-color:var(--red); background:#fff5f5; }
+  .import-zone .icon { font-size:48px; margin-bottom:12px; }
+  .import-zone h3 { font-size:17px; font-weight:700; margin-bottom:6px; }
+  .import-zone p { color:var(--muted); font-size:13px; line-height:1.5; }
+  .status-box { border-radius:12px; padding:14px 16px; display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; }
+  .status-box.info { background:#e8f4fd; } .status-box.info p { color:#1565c0; }
+  .status-box.success { background:#e8f7ed; } .status-box.success p { color:#2e7d32; }
+  .status-box.error { background:#fde8e8; } .status-box.error p { color:#c62828; }
+  .status-box .icon { font-size:18px; flex-shrink:0; }
+  .status-box p { font-size:13px; line-height:1.5; }
+  .loader { display:flex; flex-direction:column; align-items:center; gap:16px; padding:32px; }
+  .spinner { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--red); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  /* QR */
+  .qr-preview { background:var(--white); border-radius:var(--radius); padding:20px; text-align:center; margin-bottom:16px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .qr-preview img { max-width:100%; max-height:260px; border-radius:10px; object-fit:contain; }
+  .qr-tip { color:var(--red); font-size:13px; font-weight:600; margin-top:12px; }
+  .qr-fullscreen { position:fixed; inset:0; background:#fff; z-index:500; display:none; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; }
+  .qr-fullscreen.open { display:flex; }
+  .qr-fullscreen img { width:90vw; height:90vw; max-width:500px; max-height:500px; object-fit:contain; }
+  .qr-fullscreen p { color:#ccc; font-size:13px; margin-top:20px; }
+
+  /* SETTINGS */
+  .settings-section { margin-bottom:24px; }
+  .settings-label { font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
+  .settings-card { background:var(--white); border-radius:var(--radius); overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.05); }
+  .settings-row { padding:14px 16px; display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); }
+  .settings-row:last-child { border-bottom:none; }
+  .info-box { background:#e8f7ed; border-radius:12px; padding:16px; font-size:13px; color:#2e7d32; line-height:1.8; }
+  .info-box strong { color:#1b5e20; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-header">
+    <img class="nav-logo" src="icons/icon-192.png" alt="Logo">
+    <div class="nav-title">
+      <h1>Menu Cantine</h1>
+      <p id="nav-week">Lycée Viollet-le-Duc</p>
+    </div>
+    <div class="nav-actions">
+      <button class="nav-btn" onclick="openTab('qr')">🏷️</button>
+      <button class="nav-btn" onclick="openTab('settings')">⚙️</button>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <div class="tab active" onclick="openTab('menu')" id="tab-menu">🍽️ Menu</div>
+    <div class="tab" onclick="openTab('import')" id="tab-import">📄 Importer</div>
+    <div class="tab" onclick="openTab('qr')" id="tab-qr">🏷️ QR Code</div>
+    <div class="tab" onclick="openTab('settings')" id="tab-settings">⚙️ Réglages</div>
+  </div>
+</nav>
+
+<!-- PAGE MENU -->
+<div class="page active" id="page-menu">
+  <div id="menu-content"></div>
+</div>
+
+<!-- PAGE IMPORT -->
+<div class="page" id="page-import">
+  <div class="import-zone" id="drop-zone"
+    onclick="document.getElementById('pdf-input').click()"
+    ondragover="event.preventDefault();this.classList.add('drag-over')"
+    ondragleave="this.classList.remove('drag-over')"
+    ondrop="handleDrop(event)">
+    <div class="icon">📄</div>
+    <h3>Importer le menu PDF</h3>
+    <p>Touchez pour sélectionner le PDF hebdomadaire<br>ou glissez-le ici</p>
+  </div>
+  <input type="file" id="pdf-input" accept=".pdf,application/pdf" style="display:none" onchange="handlePdfUpload(this)">
+  <div id="import-status"></div>
+  <div class="status-box info">
+    <span class="icon">✅</span>
+    <p><strong>Aucune clé API requise.</strong> Le texte est lu directement dans le PDF — fonctionne hors connexion.</p>
+  </div>
+</div>
+
+<!-- PAGE QR -->
+<div class="page" id="page-qr">
+  <div id="qr-content"></div>
+  <input type="file" id="qr-input" accept="image/*" style="display:none" onchange="handleQrUpload(this)">
+</div>
+
+<!-- PAGE SETTINGS -->
+<div class="page" id="page-settings">
+  <div class="settings-section">
+    <div class="settings-label">📋 Menu actuel</div>
+    <div class="settings-card">
+      <div class="settings-row">
+        <span style="flex:1;font-size:14px;" id="menu-status-text">Chargement...</span>
+        <button onclick="clearMenu()" style="background:none;border:1px solid #f44336;color:#f44336;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;">Supprimer</button>
+      </div>
+    </div>
+  </div>
+  <div class="info-box">
+    <strong>🎓 Comment ça marche ?</strong><br><br>
+    1. Récupère le PDF du menu hebdomadaire (mail ou ENT du lycée).<br>
+    2. Ouvre l'onglet <strong>Importer</strong> et sélectionne le fichier.<br>
+    3. Le texte est extrait <strong>localement</strong>, sans internet ni compte.<br><br>
+    <strong>✅ Aucune clé API — aucune inscription — 100% hors ligne</strong><br><br>
+    Compatible avec le format officiel :<br>
+    <em>Menu des Déjeuners — Lycée Viollet-le-Duc, Villiers-Saint-Frédéric</em>
+  </div>
+</div>
+
+<!-- MODAL JOUR -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-header" id="modal-header"></div>
+    <div class="modal-body" id="modal-body"></div>
+    <button class="modal-close" onclick="closeModalDirect()">Fermer</button>
+  </div>
+</div>
+
+<!-- QR FULLSCREEN -->
+<div class="qr-fullscreen" id="qr-fullscreen" onclick="closeQrFullscreen()">
+  <img id="qr-fullscreen-img" src="" alt="QR Code">
+  <p>Toucher pour fermer</p>
+</div>
+
+<!-- PDF.js depuis CDN — aucune clé API -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ===== CONSTANTES =====
+const MONTHS_FR  = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const MONTHS_MAP = {
+  'janvier':0,'février':1,'fevrier':1,'mars':2,'avril':3,'mai':4,'juin':5,
+  'juillet':6,'août':7,'aout':7,'septembre':8,'octobre':9,'novembre':10,'décembre':11,'decembre':11
+};
+const DAY_UP  = ['LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI'];
+const DAY_FR  = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi'];
+const CAT_DEFS = [
+  { key:'entree',         labels:['Entrée','Entre'],   emoji:'🥗', color:'#4CAF50', label:'Entrée'          },
+  { key:'platPrincipal',  labels:['Plat principal'],   emoji:'🍽️', color:'#E30613', label:'Plat principal'  },
+  { key:'accompagnement', labels:['Accompagnement'],   emoji:'🥦', color:'#8BC34A', label:'Accompagnement'  },
+  { key:'laitage',        labels:['Laitage'],          emoji:'🧀', color:'#FF9800', label:'Laitage'         },
+  { key:'dessert',        labels:['Dessert'],          emoji:'🍮', color:'#9C27B0', label:'Dessert'         },
+];
+
+// ===== STATE =====
+let menu = null, qrDataUrl = null;
+
+// ===== INIT =====
+window.addEventListener('load', () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  try {
+    const m = localStorage.getItem('cantine_menu');
+    if (m) menu = JSON.parse(m);
+    qrDataUrl = localStorage.getItem('cantine_qr');
+  } catch(e){}
+  renderMenu(); renderQr(); updateSettingsStatus();
+});
+
+// ===== TABS =====
+function openTab(n) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+n).classList.add('active');
+  document.getElementById('tab-'+n)?.classList.add('active');
+}
+
+// ===== STORAGE =====
+function saveMenu(m) { menu=m; localStorage.setItem('cantine_menu',JSON.stringify(m)); }
+function clearMenu() {
+  if (!confirm('Supprimer le menu actuel ?')) return;
+  menu=null; localStorage.removeItem('cantine_menu');
+  renderMenu(); updateSettingsStatus();
+}
+
+// ===== DRAG & DROP =====
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  f?.type==='application/pdf' ? processPdf(f) : setStatus('error','❌ Veuillez déposer un fichier PDF.');
+}
+function handlePdfUpload(inp) {
+  const f = inp.files[0]; if(!f) return;
+  processPdf(f); inp.value='';
+}
+
+// ===== TRAITEMENT PDF =====
+async function processPdf(file) {
+  setStatus('loading','📄 Lecture du PDF...');
+  try {
+    const weekMenu = await parsePdf(file);
+    saveMenu(weekMenu); renderMenu(); updateSettingsStatus();
+    const n = weekMenu.days.filter(d=>!d.ferie).length;
+    setStatus('success',`✅ Menu importé ! ${n} jour${n>1?'s':''} extrait${n>1?'s':''}.`);
+    setTimeout(()=>openTab('menu'), 1400);
+  } catch(e) {
+    setStatus('error','❌ '+e.message);
+    console.error(e);
+  }
+}
+
+// ===== PARSER PDF.JS =====
+async function parsePdf(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+
+  // ─── Extraire tout le texte brut en flux linéaire ───
+  let rawTokens = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const tc   = await page.getTextContent();
+    for (const it of tc.items) {
+      const t = (it.str||'').trim();
+      if (t) rawTokens.push(t);
+    }
+  }
+  if (!rawTokens.length) throw new Error('Aucun texte trouvé dans ce PDF.');
+
+  // ─── Supprimer les blocs administratifs ───
+  const IGNORE_PATTERNS = [
+    /^Proviseure\s*:/i,
+    /^Agent\s+Comptable\s*:/i,
+    /^\d+,\s*route\s+de/i,
+    /^\d{5}\s+/,
+    /^Int\.\d/i,
+    /^Mme\s+/i,
+  ];
+  rawTokens = rawTokens.filter(t => !IGNORE_PATTERNS.some(re => re.test(t)));
+
+  const full = rawTokens.join(' ');
+
+  // ─── Dates de la semaine ───
+  let weekStart = null, weekEnd = null;
+  const wm = full.match(/[Ss]emaine\s+du\s+(\d+)\s+au\s+(\d+)\s+([a-zéûîôàèùâêïëäöü]+)\s+(\d{4})/i);
+  if (wm) {
+    const norm = wm[3].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const mon  = MONTHS_MAP[wm[3].toLowerCase()] ?? MONTHS_MAP[norm];
+    if (mon !== undefined) {
+      weekStart = new Date(+wm[4], mon, +wm[1]);
+      weekEnd   = new Date(+wm[4], mon, +wm[2]);
+    }
+  }
+  if (!weekStart) {
+    const t = new Date(), dow = t.getDay();
+    weekStart = new Date(t); weekStart.setDate(t.getDate() - (dow===0 ? 6 : dow-1));
+    weekEnd   = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 4);
+  }
+
+  // ─── Fusionner "Plat" + "principal" en un seul token ───
+  const merged = [];
+  for (let i = 0; i < rawTokens.length; i++) {
+    if (/^Plat$/i.test(rawTokens[i]) && i+1 < rawTokens.length && /^principal$/i.test(rawTokens[i+1])) {
+      merged.push('Plat principal'); i++;
+    } else {
+      merged.push(rawTokens[i]);
+    }
+  }
+
+  // ─── Marqueurs de catégories ───
+  const CAT_KEYS   = ['entree', 'platPrincipal', 'accompagnement', 'laitage', 'dessert'];
+  const CAT_RE     = [
+    /^Entr[eé]e?$/i,
+    /^Plat principal$/i,
+    /^Accompagnement$/i,
+    /^Laitage$/i,
+    /^Dessert$/i,
+  ];
+  const HEADER_RE  = /^(LUNDI|MARDI|MERCREDI|JEUDI|VENDREDI)$/i;
+  const isCatToken = t => CAT_RE.some(re => re.test(t));
+
+  // ─── Trouver l'index de chaque marqueur de catégorie ───
+  const markerIdx = {};
+  for (let i = 0; i < merged.length; i++) {
+    for (let ci = 0; ci < CAT_KEYS.length; ci++) {
+      if (CAT_RE[ci].test(merged[i]) && markerIdx[CAT_KEYS[ci]] === undefined) {
+        markerIdx[CAT_KEYS[ci]] = i;
+      }
+    }
+  }
+  if (Object.keys(markerIdx).length < 3)
+    throw new Error('Catégories (Entrée, Plat principal…) non trouvées dans le PDF.');
+
+  // ─── Pour chaque catégorie, extraire les tokens de contenu ───
+  // Puis découper en 5 cellules en utilisant "Férié" comme frontière atomique
+  const data = {};
+  for (let ci = 0; ci < CAT_KEYS.length; ci++) {
+    const key   = CAT_KEYS[ci];
+    const start = (markerIdx[key] ?? 0) + 1;
+    const end   = ci + 1 < CAT_KEYS.length
+      ? (markerIdx[CAT_KEYS[ci+1]] ?? merged.length)
+      : merged.length;
+
+    // Tokens de contenu de cette catégorie (sans en-têtes de jours)
+    const slice = merged.slice(start, end).filter(t => !HEADER_RE.test(t) && !isCatToken(t));
+
+    // Découper en 5 cellules
+    // Règle : "Férié" est une cellule atomique à lui seul
+    // Les autres tokens s'accumulent jusqu'à "Férié" ou fin de slice
+    // On sait qu'on a exactement 5 cellules
+    const cells = [];
+    let buf2 = [];
+    for (const tok of slice) {
+      if (tok.toLowerCase() === 'férié') {
+        if (buf2.length) { cells.push(buf2.join(' ')); buf2 = []; }
+        cells.push('Férié');
+      } else {
+        buf2.push(tok);
+      }
+    }
+    if (buf2.length) cells.push(buf2.join(' '));
+
+    data[key] = cells;
+  }
+
+  // ─── Construire les jours ───
+  const days = DAY_FR.map((dayName, i) => {
+    const date           = new Date(weekStart); date.setDate(weekStart.getDate() + i);
+    const entree         = data.entree?.[i]         || '';
+    const platPrincipal  = data.platPrincipal?.[i]  || '';
+    const accompagnement = data.accompagnement?.[i] || '';
+    const laitage        = data.laitage?.[i]        || '';
+    const dessert        = data.dessert?.[i]        || '';
+    const ferie = [entree, platPrincipal, accompagnement, laitage, dessert]
+      .every(v => !v.trim() || v.trim().toLowerCase() === 'férié');
+    return { dayName, date: date.toISOString(), entree, platPrincipal, accompagnement, laitage, dessert, ferie };
+  });
+
+  if (days.every(d => d.ferie))
+    throw new Error("Aucun plat extrait. Vérifiez que c'est bien le menu officiel du lycée Viollet-le-Duc.");
+
+  return { weekStart: weekStart.toISOString(), weekEnd: weekEnd.toISOString(), days };
+}
+
+// ===== RENDU MENU =====
+function renderMenu() {
+  const el = document.getElementById('menu-content');
+  const navWeek = document.getElementById('nav-week');
+
+  if (!menu?.days?.length) {
+    el.innerHTML=`<div class="empty"><div class="empty-icon">🍽️</div><h2>Aucun menu disponible</h2><p>Importez le PDF du menu de la semaine.</p><button class="btn" onclick="openTab('import')">📄 Importer le menu</button></div>`;
+    navWeek.textContent='Lycée Viollet-le-Duc'; return;
+  }
+
+  const today=new Date(); today.setHours(0,0,0,0);
+  const vis = menu.days.filter(d=>{ const dt=new Date(d.date); dt.setHours(0,0,0,0); return dt>=today; });
+
+  if (!vis.length) {
+    el.innerHTML=`<div class="empty"><div class="empty-icon">✅</div><h2>Semaine terminée !</h2><p>Importez le menu de la nouvelle semaine.</p><button class="btn" onclick="openTab('import')">📄 Nouveau menu</button></div>`;
+    return;
+  }
+
+  const s=new Date(menu.weekStart), e=new Date(menu.weekEnd);
+  navWeek.textContent=`Semaine du ${s.getDate()} au ${e.getDate()} ${MONTHS_FR[e.getMonth()]}`;
+
+  const restants = vis.filter(d=>!d.ferie).length;
+  const badge=`<div class="week-badge"><div class="dot"></div><span>Menu de la semaine</span><small>${restants} jour${restants>1?'s':''} restant${restants>1?'s':''}</small></div>`;
+
+  const cards = vis.map(day => {
+    const dt = new Date(day.date); const dt2=new Date(day.date); dt2.setHours(0,0,0,0);
+    const isToday = dt2.getTime()===today.getTime();
+    const idx = menu.days.indexOf(day);
+    const hClass = isToday?'today-bg':'';
+    const cClass = (isToday?'today ':'')+(day.ferie?'ferie':'');
+    const todayPill = isToday?`<span class="today-pill">Aujourd'hui</span>`:'';
+    const feriePill = day.ferie?`<span class="ferie-pill">Jour férié</span>`:'';
+
+    if (day.ferie) return `
+      <div class="day-card ${cClass}">
+        <div class="day-header ${hClass}" style="cursor:default">
+          ${todayPill}
+          <span class="day-name">${day.dayName}</span>
+          <span class="day-date">${dt.getDate()} ${MONTHS_FR[dt.getMonth()]}</span>
+          ${feriePill}
+        </div>
+      </div>`;
+
+    const plat    = (day.platPrincipal||'').split('\n')[0];
+    const accom   = (day.accompagnement||'').split('\n')[0];
+    const dessert = (day.dessert||'').split('\n')[0];
+    return `
+      <div class="day-card ${cClass}" onclick="openDayModal(${idx})">
+        <div class="day-header ${hClass}">
+          ${todayPill}
+          <span class="day-name">${day.dayName}</span>
+          <span class="day-date">${dt.getDate()} ${MONTHS_FR[dt.getMonth()]}</span>
+          <span class="day-chevron">›</span>
+        </div>
+        <div class="day-preview">
+          <div class="preview-row"><span class="preview-label">🍽️ Plat</span><span class="preview-val">${plat||'—'}</span></div>
+          <div class="preview-row"><span class="preview-label">🥦 Accom.</span><span class="preview-val">${accom||'—'}</span></div>
+          <div class="preview-row"><span class="preview-label">🍮 Dessert</span><span class="preview-val">${dessert||'—'}</span></div>
+        </div>
+      </div>`;
+  }).join('');
+
+  el.innerHTML = badge + cards;
+}
+
+// ===== MODAL JOUR =====
+function openDayModal(idx) {
+  const day = menu.days[idx];
+  const dt  = new Date(day.date);
+  document.getElementById('modal-header').innerHTML=`<h2>${day.dayName}</h2><p>${day.dayName} ${dt.getDate()} ${MONTHS_FR[dt.getMonth()]} ${dt.getFullYear()}</p>`;
+
+  document.getElementById('modal-body').innerHTML = CAT_DEFS.map(cat=>{
+    const val = (day[cat.key]||'').trim();
+    if (!val || val.toLowerCase()==='férié') return '';
+    const parts = val.replace(/\//g,'\n').split('\n').map(s=>s.trim()).filter(Boolean);
+    const body = parts.length<=1
+      ? `<p>${val}</p>`
+      : parts.map(s=>`<div class="cat-item"><div class="cat-bullet" style="background:${cat.color}"></div><p style="font-size:15px;line-height:1.5">${s}</p></div>`).join('');
+    return `<div class="cat-card">
+      <div class="cat-header" style="background:${cat.color}18">
+        <span class="cat-emoji">${cat.emoji}</span>
+        <span class="cat-label" style="color:${cat.color}">${cat.label}</span>
+      </div>
+      <div class="cat-body">${body}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeModal(e) { if(e.target===document.getElementById('modal')) closeModalDirect(); }
+function closeModalDirect() { document.getElementById('modal').classList.remove('open'); document.body.style.overflow=''; }
+
+// ===== STATUS IMPORT =====
+function setStatus(type,msg) {
+  const el=document.getElementById('import-status');
+  if (type==='loading') {
+    el.innerHTML=`<div class="loader"><div class="spinner"></div><p style="color:var(--red);font-weight:600">${msg}</p></div>`;
+  } else {
+    el.innerHTML=`<div class="status-box ${type}"><span class="icon">${type==='success'?'✅':'❌'}</span><p>${msg}</p></div>`;
+  }
+}
+
+// ===== QR CODE =====
+function handleQrUpload(inp) {
+  const f=inp.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=e=>{ qrDataUrl=e.target.result; localStorage.setItem('cantine_qr',qrDataUrl); renderQr(); };
+  r.readAsDataURL(f); inp.value='';
+}
+function renderQr() {
+  const el=document.getElementById('qr-content');
+  if (!qrDataUrl) {
+    el.innerHTML=`<div class="empty"><div class="empty-icon">🏷️</div><h2>Mon QR code</h2><p>Importez votre QR code de cantine une seule fois. Il sera sauvegardé sur votre appareil.</p><button class="btn" onclick="document.getElementById('qr-input').click()">📷 Importer depuis la galerie</button></div>`;
+    return;
+  }
+  el.innerHTML=`
+    <div class="qr-preview" onclick="openQrFullscreen()">
+      <img src="${qrDataUrl}" alt="QR Code">
+      <p class="qr-tip">☀️ Toucher pour afficher en plein écran (luminosité max)</p>
+    </div>
+    <button class="btn" onclick="document.getElementById('qr-input').click()">🔄 Changer le QR code</button>
+    <button class="btn btn-outline" onclick="openQrFullscreen()">☀️ Afficher (luminosité max)</button>`;
+}
+function openQrFullscreen() {
+  document.getElementById('qr-fullscreen-img').src=qrDataUrl;
+  document.getElementById('qr-fullscreen').classList.add('open');
+  try { navigator.wakeLock?.request('screen').catch(()=>{}); } catch(e){}
+}
+function closeQrFullscreen() { document.getElementById('qr-fullscreen').classList.remove('open'); }
+
+// ===== SETTINGS STATUS =====
+function updateSettingsStatus() {
+  const el=document.getElementById('menu-status-text');
+  if (!el) return;
+  if (menu?.days) {
+    const d=new Date(menu.weekStart);
+    el.textContent=`Menu du ${d.getDate()} ${MONTHS_FR[d.getMonth()]} chargé (${menu.days.length} jours)`;
+  } else { el.textContent='Aucun menu chargé'; }
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t=document.createElement('div');
+  t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:12px 20px;border-radius:12px;font-size:14px;z-index:9999;font-weight:600;white-space:nowrap';
+  t.textContent=msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2500);
+}
+</script>
+</body>
+</html>
